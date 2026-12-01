@@ -12,7 +12,7 @@ function AddNewProjectModal() {
     "Completed",
     "On Hold",
   ];
-  const allProjectMembers = ["Saikiran", "Rahul", "Priya", "Ankit"];
+  const allProjectMembers = ["Saikiran", "Rahul", "Priya", "Ankit", "Vamshi", "Ram", "Paru"]
 
   const [isOpen, setIsOpen] = useState(false);
   const [optionSelect, setOptionSelect] = useState("Active");
