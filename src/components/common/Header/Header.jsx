@@ -286,7 +286,13 @@ function GlobalSearch({
 }
 
 function Header({ onMenuClick }) {
-  const storedUserName = localStorage.getItem("userName");
+  const demoUser = JSON.parse(
+    localStorage.getItem("demoUser") || "{}"
+  );
+
+  const storedUserName =
+    demoUser.userName || localStorage.getItem("userName");
+    
   const { isDark, toggleTheme } = useTheme();
   const { projects = [] } = useProjects();
   const { tasks = [], handleEditTask } = useTasks();
