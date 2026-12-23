@@ -390,13 +390,13 @@ function Header({ onMenuClick }) {
             </h4>
           </div>
 
-          <button
+          {/* <button
             type="button"
             className="shrink-0 rounded-full bg-transparent p-2 transition-colors hover:bg-surface-hover"
             aria-label="User menu"
           >
             <ChevronDown size={18} className="text-primary" />
-          </button>
+          </button> */}
         </div>
       </div>
 
