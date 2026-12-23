@@ -1,11 +1,37 @@
+
 import { useState, useEffect } from "react";
 import { X, Clock, Activity } from "lucide-react";
 import { useActivity } from "../../context/ActivityContext";
+import { useDashboardDate } from "../../context/DashboardDateContext";
 import Button from "../ui/Button";
 
 function RecentActivity() {
   const { activities = [] } = useActivity();
+  const { dateRange } = useDashboardDate();
+
   const [showAll, setShowAll] = useState(false);
+
+  // Filter activities using their timestamps
+  const filteredActivities = activities.filter((activity) => {
+    if (
+      !activity.timestamp ||
+      !dateRange?.from ||
+      !dateRange?.to
+    ) {
+      return false;
+    }
+
+    const activityDate = new Date(activity.timestamp);
+
+    if (Number.isNaN(activityDate.getTime())) {
+      return false;
+    }
+
+    return (
+      activityDate >= dateRange.from &&
+      activityDate <= dateRange.to
+    );
+  });
 
   useEffect(() => {
     if (!showAll) return;
@@ -21,7 +47,9 @@ function RecentActivity() {
   const getTimeAgo = (timestamp) => {
     const seconds = Math.max(
       0,
-      Math.floor((Date.now() - new Date(timestamp).getTime()) / 1000)
+      Math.floor(
+        (Date.now() - new Date(timestamp).getTime()) / 1000
+      )
     );
 
     if (seconds < 60) return "Just now";
@@ -60,6 +88,11 @@ function RecentActivity() {
     </div>
   );
 
+  const emptyMessage =
+    activities.length > 0
+      ? "No activity within the selected date range."
+      : "No recent activity yet.";
+
   return (
     <>
       {/* Recent Activity Card */}
@@ -73,13 +106,16 @@ function RecentActivity() {
 
         {/* Scrollable Activity List */}
         <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
-          {activities.length > 0 ? (
-            activities.map((activity) => (
-              <ActivityItem key={activity.id} activity={activity} />
+          {filteredActivities.length > 0 ? (
+            filteredActivities.map((activity) => (
+              <ActivityItem
+                key={activity.id}
+                activity={activity}
+              />
             ))
           ) : (
             <p className="py-4 text-xs text-muted">
-              No recent activity yet.
+              {emptyMessage}
             </p>
           )}
         </div>
@@ -119,7 +155,7 @@ function RecentActivity() {
                 </h2>
 
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                  {activities.length}
+                  {filteredActivities.length}
                 </span>
               </div>
 
@@ -135,13 +171,16 @@ function RecentActivity() {
 
             {/* Activity History */}
             <div className="mt-2 overflow-y-auto">
-              {activities.length > 0 ? (
-                activities.map((activity) => (
-                  <ActivityItem key={activity.id} activity={activity} />
+              {filteredActivities.length > 0 ? (
+                filteredActivities.map((activity) => (
+                  <ActivityItem
+                    key={activity.id}
+                    activity={activity}
+                  />
                 ))
               ) : (
                 <p className="py-8 text-center text-sm text-muted">
-                  No activities recorded yet.
+                  {emptyMessage}
                 </p>
               )}
             </div>

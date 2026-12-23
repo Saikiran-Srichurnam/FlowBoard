@@ -1,3 +1,4 @@
+
 import {
   Chart as ChartJS,
   ArcElement,
@@ -5,26 +6,62 @@ import {
   Legend,
 } from "chart.js";
 import { Doughnut } from "react-chartjs-2";
-import { CalendarDays, ChevronDown } from "lucide-react";
 
 import { useTheme } from "../../context/ThemeContext";
-import projectOverviewData from "../../data/projectOverviewData.json";
+import { useTasks } from "../../context/TasksContext";
+import { useDashboardDate } from "../../context/DashboardDateContext";
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 function TaskOverview() {
   const { isDark } = useTheme();
+  const { tasks = [] } = useTasks();
+  const { dateRange } = useDashboardDate();
 
   // Status colors
   const statusColors = {
     "To Do": "#F87171",
     "In Progress": "#FBBF24",
-    "Review": "#818CF8",
-    "Done": "#34D399",
+    Review: "#818CF8",
+    Done: "#34D399",
   };
 
-  const total = projectOverviewData.reduce(
-    (sum, item) => sum + item.Value,
+  const statuses = ["To Do", "In Progress", "Review", "Done"];
+
+  // Parse task due dates safely
+  const parseTaskDate = (value) => {
+    if (!value) return null;
+
+    const date =
+      /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? new Date(`${value}T12:00:00`)
+        : new Date(value);
+
+    return Number.isNaN(date.getTime()) ? null : date;
+  };
+
+  // Filter tasks using the selected Dashboard date range
+  const filteredTasks = tasks.filter((task) => {
+    if (!dateRange?.from || !dateRange?.to) return false;
+
+    const dueDate = parseTaskDate(task.dueDate);
+
+    if (!dueDate) return false;
+
+    return (
+      dueDate >= dateRange.from &&
+      dueDate <= dateRange.to
+    );
+  });
+
+  // Calculate task counts for each status
+  const statusCounts = statuses.map(
+    (status) =>
+      filteredTasks.filter((task) => task.status === status).length
+  );
+
+  const total = statusCounts.reduce(
+    (sum, count) => sum + count,
     0
   );
 
@@ -70,13 +107,13 @@ function TaskOverview() {
   };
 
   const chartData = {
-    labels: projectOverviewData.map((item) => item.label),
+    labels: statuses,
 
     datasets: [
       {
-        data: projectOverviewData.map((item) => item.Value),
-        backgroundColor: projectOverviewData.map(
-          (item) => statusColors[item.label]
+        data: statusCounts,
+        backgroundColor: statuses.map(
+          (status) => statusColors[status]
         ),
         borderColor: chartColors.surface,
         borderWidth: 2,
@@ -115,16 +152,6 @@ function TaskOverview() {
         <h2 className="text-sm font-semibold text-heading">
           Task Overview
         </h2>
-
-        {/* This Week */}
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-body shadow-sm transition-colors hover:bg-surface-hover"
-        >
-          <CalendarDays size={13} />
-          <span>This Week</span>
-          <ChevronDown size={13} />
-        </button>
       </div>
 
       {/* Chart + Custom Legend */}
@@ -142,33 +169,35 @@ function TaskOverview() {
 
         {/* Custom Legend */}
         <div className="flex min-w-32 flex-col gap-4">
-          {projectOverviewData.map((item) => {
+          {statuses.map((status, index) => {
+            const count = statusCounts[index];
+
             const percentage =
               total > 0
-                ? Math.round((item.Value / total) * 100)
+                ? Math.round((count / total) * 100)
                 : 0;
 
             return (
               <div
-                key={item.label}
+                key={status}
                 className="grid grid-cols-[10px_1fr_auto] items-center gap-x-2 text-xs"
               >
                 {/* Color */}
                 <span
                   className="h-2.5 w-2.5 rounded-full"
                   style={{
-                    backgroundColor: statusColors[item.label],
+                    backgroundColor: statusColors[status],
                   }}
                 />
 
                 {/* Label */}
                 <span className="text-body">
-                  {item.label}
+                  {status}
                 </span>
 
                 {/* Value */}
                 <span className="text-right font-medium text-heading">
-                  {item.Value}
+                  {count}
                   <span className="ml-1 text-muted">
                     ({percentage}%)
                   </span>

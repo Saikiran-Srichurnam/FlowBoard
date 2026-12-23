@@ -1,5 +1,4 @@
 
-import { CalendarDays, ChevronDown } from "lucide-react";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -9,10 +8,11 @@ import {
   Filler,
   Tooltip,
 } from "chart.js";
+
 import { Line } from "react-chartjs-2";
 import { useTheme } from "../../context/ThemeContext";
-
-import productivityData from "../../data/productivityData.json";
+import { useTasks } from "../../context/TasksContext";
+import { useDashboardDate } from "../../context/DashboardDateContext";
 
 ChartJS.register(
   CategoryScale,
@@ -23,8 +23,19 @@ ChartJS.register(
   Tooltip
 );
 
+// Convert a date into a local YYYY-MM-DD key
+function getDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 function Productivity() {
   const { isDark } = useTheme();
+  const { tasks = [] } = useTasks();
+  const { dateRange } = useDashboardDate();
 
   const colors = {
     primary: isDark ? "#818CF8" : "#2563EB",
@@ -38,13 +49,56 @@ function Productivity() {
       : "rgba(37, 99, 235, 0.20)",
   };
 
+  // Generate every date in the selected range
+  const dates = [];
+
+  if (dateRange?.from && dateRange?.to) {
+    const currentDate = new Date(dateRange.from);
+    const endDate = new Date(dateRange.to);
+
+    currentDate.setHours(0, 0, 0, 0);
+    endDate.setHours(0, 0, 0, 0);
+
+    while (currentDate <= endDate) {
+      dates.push(new Date(currentDate));
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+  }
+
+  // Count tasks completed on each date
+  const completedTasksByDate = {};
+
+  tasks.forEach((task) => {
+    if (task.status !== "Done" || !task.completedAt) return;
+
+    const completedDate = new Date(task.completedAt);
+
+    if (Number.isNaN(completedDate.getTime())) return;
+
+    const dateKey = getDateKey(completedDate);
+
+    completedTasksByDate[dateKey] =
+      (completedTasksByDate[dateKey] || 0) + 1;
+  });
+
+  const labels = dates.map((date) =>
+    date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    })
+  );
+
+  const values = dates.map(
+    (date) => completedTasksByDate[getDateKey(date)] || 0
+  );
+
   const data = {
-    labels: productivityData.labels,
+    labels,
 
     datasets: [
       {
-        data: productivityData.values,
-
+        label: "Tasks completed",
+        data: values,
         borderColor: colors.primary,
         borderWidth: 2,
         tension: 0.45,
@@ -94,6 +148,13 @@ function Productivity() {
         borderWidth: 1,
         padding: 10,
         displayColors: false,
+
+        callbacks: {
+          label: (context) =>
+            `${context.parsed.y} ${
+              context.parsed.y === 1 ? "task" : "tasks"
+            } completed`,
+        },
       },
     },
 
@@ -109,6 +170,8 @@ function Productivity() {
 
         ticks: {
           color: colors.label,
+          autoSkip: true,
+          maxTicksLimit: 7,
 
           font: {
             size: 11,
@@ -117,11 +180,10 @@ function Productivity() {
       },
 
       y: {
-        min: 0,
-        max: 100,
+        beginAtZero: true,
 
         ticks: {
-          stepSize: 25,
+          precision: 0,
           color: colors.label,
 
           font: {
@@ -147,28 +209,29 @@ function Productivity() {
       className="flex h-64 w-full flex-col rounded-xl border border-border bg-surface p-5 shadow-sm"
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-heading">
           Productivity
         </h2>
 
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-body shadow-sm transition-colors hover:bg-surface-hover hover:text-heading"
-        >
-          <CalendarDays size={13} />
-          <span>This Week</span>
-          <ChevronDown size={13} />
-        </button>
+        <span className="text-xs text-muted">
+          Tasks completed per day
+        </span>
       </div>
 
       {/* Chart */}
-      <div className="mt-4 min-h-0 flex-1 w-full">
-        <Line
-          key={isDark ? "dark" : "light"}
-          data={data}
-          options={options}
-        />
+      <div className="mt-4 min-h-0 w-full flex-1">
+        {dates.length > 0 ? (
+          <Line
+            key={isDark ? "dark" : "light"}
+            data={data}
+            options={options}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-xs text-muted">
+            Select a valid date range to view productivity.
+          </div>
+        )}
       </div>
     </section>
   );

@@ -1,12 +1,18 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { tasks as initialTasks } from "../data/tasks"
+
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
+
+import { tasks as initialTasks } from "../data/tasks";
 import { useActivity } from "./ActivityContext";
 
-// creating taskscontext using create Context
-const TasksContext = createContext()
+const TasksContext = createContext();
 
 export function TaskProvider({ children }) {
-
   const [tasks, setTasks] = useState(() => {
     try {
       const saved = localStorage.getItem("myTasks");
@@ -37,22 +43,28 @@ export function TaskProvider({ children }) {
 
   const { addActivity } = useActivity();
 
-  // add tasks
+  // Add task
   const addTasks = (newTask) => {
-    setTasks((prevTasks) => [...prevTasks, newTask]);
+    const taskToAdd = {
+      ...newTask,
+      ...(newTask.status === "Done"
+        ? { completedAt: new Date().toISOString() }
+        : {}),
+    };
+
+    setTasks((prevTasks) => [...prevTasks, taskToAdd]);
 
     addActivity("You created", newTask.title);
   };
 
-
   const [showModal, setShowModal] = useState(false);
 
-  // handle close button of add new task modal
+  // Close add task modal
   const handleCloseModal = useCallback(() => {
     setShowModal(false);
   }, []);
 
-  // handle edit button functionality
+  // Edit task
   const [editTaskId, setEditTaskId] = useState(null);
 
   const handleEditTask = (taskId) => {
@@ -63,59 +75,102 @@ export function TaskProvider({ children }) {
     setEditTaskId(null);
   }, []);
 
+  // Update task
+
   const updateTask = (editedTaskId, updatedTaskData) => {
-    setTasks((prevTasks) =>
-      prevTasks.map((task) =>
-        task.id === editedTaskId
-          ? { ...task, ...updatedTaskData }
-          : task
-      )
-    )
     const task = tasks.find(
       (task) => String(task.id) === String(editedTaskId)
     );
 
-    if (task) {
+    if (!task) return;
+
+    const statusChanged =
+      Object.prototype.hasOwnProperty.call(updatedTaskData, "status") &&
+      updatedTaskData.status !== task.status;
+
+    const priorityChanged =
+      Object.prototype.hasOwnProperty.call(updatedTaskData, "priority") &&
+      updatedTaskData.priority !== task.priority;
+
+    setTasks((prevTasks) =>
+      prevTasks.map((task) => {
+        if (String(task.id) !== String(editedTaskId)) {
+          return task;
+        }
+
+        const updatedTask = {
+          ...task,
+          ...updatedTaskData,
+        };
+
+        // Record when a task becomes Done
+        if (statusChanged && updatedTaskData.status === "Done") {
+          updatedTask.completedAt = new Date().toISOString();
+        }
+
+        // Clear completion date when a task is reopened
+        if (statusChanged && updatedTaskData.status !== "Done") {
+          updatedTask.completedAt = null;
+        }
+
+        return updatedTask;
+      })
+    );
+
+    // Record meaningful activity
+    if (statusChanged) {
+      addActivity(
+        `Changed status from ${task.status} to ${updatedTaskData.status} for`,
+        task.title
+      );
+    } else if (priorityChanged) {
+      addActivity(
+        `Changed priority from ${task.priority} to ${updatedTaskData.priority} for`,
+        task.title
+      );
+    } else {
       addActivity("You updated", task.title);
     }
+  };
 
-  }
 
-  // delete task
+  // Delete task
   const deleteTask = (taskId) => {
-    setTasks((allTasks) => allTasks.filter(task => task.id !== taskId))
-  }
-
+    setTasks((allTasks) =>
+      allTasks.filter(
+        (task) => String(task.id) !== String(taskId)
+      )
+    );
+  };
 
   return (
-    <TasksContext.Provider value={{
-      tasks,
-      setTasks,
+    <TasksContext.Provider
+      value={{
+        tasks,
+        setTasks,
 
-      // add task
-      showModal,
-      setShowModal,
-      handleCloseModal,
-      addTasks,
+        // Add task
+        showModal,
+        setShowModal,
+        handleCloseModal,
+        addTasks,
 
+        // Delete task
+        deleteTask,
 
-      // delete task
-      deleteTask,
+        // Edit task
+        editTaskId,
+        setEditTaskId,
+        handleEditTask,
+        handleCloseEditModal,
 
-      // edit task
-      editTaskId,
-      setEditTaskId,
-      handleEditTask,
-      handleCloseEditModal,
-
-      // update Task
-      updateTask,
-
-
-    }}>
+        // Update task
+        updateTask,
+      }}
+    >
       {children}
     </TasksContext.Provider>
-  )
+  );
 }
 
-export const useTasks = () => useContext(TasksContext)
+export const useTasks = () => useContext(TasksContext);

@@ -4,28 +4,58 @@ import { CalendarDays, ChevronDown } from "lucide-react";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/style.css";
 
+import { useDashboardDate } from "../../context/DashboardDateContext";
+
 function DateRangePicker() {
-  const today = new Date();
+  const { dateRange, setDateRange } = useDashboardDate();
 
-  const oneWeekAgo = new Date(today);
-  oneWeekAgo.setDate(today.getDate() - 6);
-
-  const [range, setRange] = useState({
-    from: oneWeekAgo,
-    to: today,
-  });
-
+  const [range, setRange] = useState(dateRange);
   const [open, setOpen] = useState(false);
+
   const pickerRef = useRef(null);
 
-  const formatDate = (date) => {
-    if (!date) return "Select date";
+  // const formatDate = (date) => {
+  //   if (!date) return "Select date";
 
-    return date.toLocaleDateString("en-US", {
+  //   return date.toLocaleDateString("en-US", {
+  //     month: "short",
+  //     day: "numeric",
+  //     year: "numeric",
+  //   });
+  // };
+
+
+  const formatDate = (date) => {
+    if (!date) return "No due date";
+
+    let parsedDate;
+
+    if (
+      typeof date === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ) {
+      const [year, month, day] = date.split("-").map(Number);
+      parsedDate = new Date(year, month - 1, day);
+    } else {
+      parsedDate = new Date(date);
+    }
+
+    if (Number.isNaN(parsedDate.getTime())) return date;
+
+    return parsedDate.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
-      year: "numeric",
     });
+  };
+
+
+  // Open picker with the currently applied date range
+  const handleToggle = () => {
+    if (!open) {
+      setRange(dateRange);
+    }
+
+    setOpen((prev) => !prev);
   };
 
   // Close dropdown when clicking outside or pressing Escape
@@ -37,12 +67,14 @@ function DateRangePicker() {
         pickerRef.current &&
         !pickerRef.current.contains(event.target)
       ) {
+        setRange(dateRange);
         setOpen(false);
       }
     };
 
     const handleEscape = (event) => {
       if (event.key === "Escape") {
+        setRange(dateRange);
         setOpen(false);
       }
     };
@@ -54,16 +86,30 @@ function DateRangePicker() {
       document.removeEventListener("mousedown", handleClickOutside);
       window.removeEventListener("keydown", handleEscape);
     };
-  }, [open]);
+  }, [open, dateRange]);
 
   const isRangeComplete = Boolean(range?.from && range?.to);
+
+  // Apply selected dates to the shared Dashboard state
+  const handleApply = () => {
+    if (!isRangeComplete) return;
+
+    const from = new Date(range.from);
+    from.setHours(0, 0, 0, 0);
+
+    const to = new Date(range.to);
+    to.setHours(23, 59, 59, 999);
+
+    setDateRange({ from, to });
+    setOpen(false);
+  };
 
   return (
     <div ref={pickerRef} className="relative">
       {/* Date range button */}
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={handleToggle}
         aria-expanded={open}
         aria-haspopup="dialog"
         className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-body shadow-sm transition-colors hover:bg-surface-hover hover:text-heading"
@@ -71,14 +117,13 @@ function DateRangePicker() {
         <CalendarDays size={14} className="text-primary" />
 
         <span>
-          {formatDate(range.from)} – {formatDate(range.to)}
+          {formatDate(dateRange.from)} – {formatDate(dateRange.to)}
         </span>
 
         <ChevronDown
           size={13}
-          className={`transition-transform ${
-            open ? "rotate-180" : ""
-          }`}
+          className={`transition-transform ${open ? "rotate-180" : ""
+            }`}
         />
       </button>
 
@@ -93,8 +138,10 @@ function DateRangePicker() {
           <DayPicker
             mode="range"
             selected={range}
-            onSelect={setRange}
-            defaultMonth={range.from || oneWeekAgo}
+            onSelect={(selectedRange) =>
+              setRange(selectedRange ?? {})
+            }
+            defaultMonth={range.from || new Date()}
             showOutsideDays
             className="flowboard-calendar"
           />
@@ -126,8 +173,8 @@ function DateRangePicker() {
           <button
             type="button"
             disabled={!isRangeComplete}
-            onClick={() => setOpen(false)}
-            className="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            onClick={handleApply}
+            className="mt-3 w-full cursor-pointer rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             Apply
           </button>

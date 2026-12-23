@@ -1,48 +1,49 @@
+
 import {
   ClipboardPenLine,
   CircleCheck,
   Hourglass,
   Users2,
-  ArrowUp,
-  ArrowDown,
 } from "lucide-react";
 
 import { useProjects } from "../../context/ProjectContext";
 import { useTasks } from "../../context/TasksContext";
+import { useDashboardDate } from "../../context/DashboardDateContext";
 
 function StatsOverview() {
   const { projects = [] } = useProjects();
   const { tasks = [] } = useTasks();
+  const { dateRange } = useDashboardDate();
 
-  const completedTasks = tasks.filter(
+  // Filter tasks by their due dates
+  const filteredTasks = tasks.filter((task) => {
+    if (!task.dueDate || !dateRange?.from || !dateRange?.to) {
+      return false;
+    }
+
+    const dueDate = new Date(`${task.dueDate}T12:00:00`);
+
+    return (
+      dueDate >= dateRange.from &&
+      dueDate <= dateRange.to
+    );
+  });
+
+  const completedTasks = filteredTasks.filter(
     (task) => task.status === "Done"
   ).length;
 
-  const inProgressTasks = tasks.filter(
+  const inProgressTasks = filteredTasks.filter(
     (task) => task.status === "In Progress"
   ).length;
 
   const teamMembers = new Set(
     projects.flatMap((project) =>
-      Array.isArray(project.members) ? project.members : []
+      Array.isArray(project.members)
+        ? project.members
+        : []
     )
   ).size;
-
-  // Example previous-week values
-  const previousWeek = {
-    projects: 5,
-    completedTasks: 2,
-    inProgressTasks: 4,
-    teamMembers: 3,
-  };
-
-  const calculatePerformance = (current, previous) => {
-    if (previous === 0) return 0;
-
-    return Math.round(
-      ((current - previous) / previous) * 100
-    );
-  };
 
   const statsData = [
     {
@@ -50,40 +51,24 @@ function StatsOverview() {
       symbolClass: "bg-primary/10 text-primary",
       name: "Total Projects",
       total: projects.length,
-      performance: calculatePerformance(
-        projects.length,
-        previousWeek.projects
-      ),
     },
     {
       symbol: CircleCheck,
       symbolClass: "bg-success/10 text-success",
       name: "Tasks Completed",
       total: completedTasks,
-      performance: calculatePerformance(
-        completedTasks,
-        previousWeek.completedTasks
-      ),
     },
     {
       symbol: Hourglass,
       symbolClass: "bg-warning/10 text-warning",
       name: "In Progress",
       total: inProgressTasks,
-      performance: calculatePerformance(
-        inProgressTasks,
-        previousWeek.inProgressTasks
-      ),
     },
     {
       symbol: Users2,
       symbolClass: "bg-primary/10 text-primary",
       name: "Team Members",
       total: teamMembers,
-      performance: calculatePerformance(
-        teamMembers,
-        previousWeek.teamMembers
-      ),
     },
   ];
 
@@ -94,8 +79,6 @@ function StatsOverview() {
     >
       {statsData.map((data) => {
         const Icon = data.symbol;
-        const isIncreasing = data.performance > 0;
-        const ArrowIcon = isIncreasing ? ArrowUp : ArrowDown;
 
         return (
           <div
@@ -120,19 +103,11 @@ function StatsOverview() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm">
-              <span
-                className={`inline-flex items-center gap-1 font-medium ${
-                  isIncreasing ? "text-success" : "text-danger"
-                }`}
-              >
-                <ArrowIcon size={16} />
-                {Math.abs(data.performance)}%
-              </span>
-
-              <span className="text-muted">
-                from last week
-              </span>
+            <div className="text-xs text-muted">
+              {data.name === "Total Projects" ||
+                data.name === "Team Members"
+                ? "Current workspace"
+                : "Within selected date range"}
             </div>
           </div>
         );

@@ -15,7 +15,7 @@ function KanbanBoardPage() {
   const [search, setSearch] = useState("");
   const [selectedPriorityOption, setSelectedPriorityOption] = useState("All")
 
-  const { tasks, setTasks } = useTasks()
+  const { tasks, updateTask } = useTasks();
 
   const filteredTasks = tasks.filter((t) => {
     const matchedTask = t.title
@@ -36,41 +36,45 @@ function KanbanBoardPage() {
     setActiveTask(task)
   }
 
+
   const handleDragEnd = (event) => {
     const { active, over } = event;
 
-    if (!over) {
-      setActiveTask(null)
-      return
-    }
+    setActiveTask(null);
+
+    if (!over) return;
 
     const taskId = active.id;
     const newStatus = over.id;
 
-    setTasks((prevTasks) =>
-      prevTasks.map((task) =>
-        task.id === taskId
-          ? { ...task, status: newStatus }
-          : task
-      )
+    const draggedTask = tasks.find(
+      (task) => String(task.id) === String(taskId)
     );
 
-    console.log("Dragged task:", active.id)
-    console.log("Dropped on column:", over.id)
-    setActiveTask(null)
+    if (!draggedTask) return;
+
+    // Prevent unnecessary updates and activity logs
+    if (draggedTask.status === newStatus) return;
+
+    // Update task status through TasksContext
+    updateTask(taskId, { status: newStatus });
+
+    console.log("Dragged task:", taskId);
+    console.log("New status:", newStatus);
   };
+
 
   const handleDragCancel = () => {
     setActiveTask(null)
   }
 
   const sensors = useSensors(
-  useSensor(PointerSensor, {
-    activationConstraint: {
-      distance: 8,
-    },
-  })
-)
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    })
+  )
 
   return (
     <DndContext
